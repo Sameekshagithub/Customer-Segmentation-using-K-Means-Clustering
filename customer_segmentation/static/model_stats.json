@@ -1,0 +1,42 @@
+{
+  "n_customers": 500,
+  "n_clusters": 5,
+  "silhouette": 0.2523,
+  "inertia": 991.76,
+  "pca_variance": 63.5,
+  "segment_counts": {
+    "Loyal Customers": 115,
+    "Lost Customers": 107,
+    "New Customers": 105,
+    "At Risk": 103,
+    "Champions": 70
+  },
+  "segment_revenue": {
+    "Champions": 86864.36,
+    "Loyal Customers": 41424.09,
+    "At Risk": 34824.38,
+    "New Customers": 29855.4,
+    "Lost Customers": 8765.09
+  },
+  "avg_monetary": {
+    "Lost Customers": 81.92,
+    "Loyal Customers": 360.21,
+    "At Risk": 338.1,
+    "New Customers": 284.34,
+    "Champions": 1240.92
+  },
+  "avg_recency": {
+    "Lost Customers": 264.4,
+    "Loyal Customers": 58.6,
+    "At Risk": 44.0,
+    "New Customers": 51.6,
+    "Champions": 14.4
+  },
+  "avg_frequency": {
+    "Lost Customers": 1.9,
+    "Loyal Customers": 8.3,
+    "At Risk": 6.2,
+    "New Customers": 6.6,
+    "Champions": 22.1
+  }
+}

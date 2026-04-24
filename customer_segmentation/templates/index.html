@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer Segmentation Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2236;
+    --border: #1e2d47;
+    --accent: #6366f1;
+    --accent2: #06b6d4;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --champions: #ef4444;
+    --loyal: #3b82f6;
+    --at-risk: #f59e0b;
+    --new: #10b981;
+    --lost: #8b5cf6;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .logo { display: flex; align-items: center; gap: .75rem; }
+  .logo-icon { font-size: 1.5rem; }
+  .logo-text { font-size: 1.1rem; font-weight: 700; letter-spacing: -.02em; }
+  .logo-text span { color: var(--accent); }
+  .header-badge {
+    background: rgba(99,102,241,.15); border: 1px solid rgba(99,102,241,.3);
+    color: var(--accent); font-size: .7rem; font-weight: 600;
+    padding: .25rem .75rem; border-radius: 999px; letter-spacing: .05em;
+  }
+
+  /* ── Layout ── */
+  main { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+
+  .section-title {
+    font-size: .7rem; font-weight: 600; letter-spacing: .12em;
+    color: var(--text-muted); text-transform: uppercase;
+    margin-bottom: 1rem; display: flex; align-items: center; gap: .5rem;
+  }
+  .section-title::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  /* ── KPI Cards ── */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.25rem;
+    position: relative; overflow: hidden;
+    transition: transform .2s, box-shadow .2s;
+  }
+  .kpi:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,0,0,.4); }
+  .kpi::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(99,102,241,.06) 0%, transparent 60%);
+  }
+  .kpi-label { font-size: .7rem; color: var(--text-muted); letter-spacing: .08em; text-transform: uppercase; margin-bottom: .5rem; }
+  .kpi-value { font-size: 2rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; line-height:1; }
+  .kpi-sub { font-size: .72rem; color: var(--text-muted); margin-top: .4rem; }
+  .kpi-icon { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); font-size: 2.5rem; opacity: .12; }
+
+  /* ── Charts Grid ── */
+  .charts-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1.5rem; position: relative;
+  }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-title { font-size: .85rem; font-weight: 600; margin-bottom: 1rem; color: var(--text); }
+  .chart-wrap { position: relative; height: 280px; }
+
+  /* ── Scatter ── */
+  #scatterCanvas { width: 100%; height: 100%; }
+
+  /* ── Segment Pills ── */
+  .seg-pills { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.5rem; }
+  .seg-pill {
+    padding: .35rem 1rem; border-radius: 999px; font-size: .75rem; font-weight: 600;
+    border: 1px solid; cursor: pointer; transition: all .2s; background: transparent;
+    color: var(--text);
+  }
+  .seg-pill.active { opacity: 1 !important; }
+  .seg-pill:hover { opacity: .85; }
+
+  /* ── Table ── */
+  .table-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; margin-bottom: 2rem;
+  }
+  .table-header {
+    padding: 1rem 1.5rem; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+  }
+  .table-header h3 { font-size: .85rem; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  thead th {
+    padding: .75rem 1rem; text-align: left;
+    background: var(--surface2); color: var(--text-muted);
+    font-size: .65rem; letter-spacing: .08em; text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid rgba(30,45,71,.5); transition: background .15s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: .7rem 1rem; }
+  .badge {
+    font-size: .65rem; font-weight: 600; padding: .2rem .6rem; border-radius: 999px;
+    border: 1px solid; white-space: nowrap;
+  }
+  .badge-Champions     { color: var(--champions); border-color: var(--champions); background: rgba(239,68,68,.08); }
+  .badge-Loyal         { color: var(--loyal);     border-color: var(--loyal);     background: rgba(59,130,246,.08); }
+  .badge-At-Risk       { color: var(--at-risk);   border-color: var(--at-risk);   background: rgba(245,158,11,.08); }
+  .badge-New           { color: var(--new);        border-color: var(--new);       background: rgba(16,185,129,.08); }
+  .badge-Lost          { color: var(--lost);       border-color: var(--lost);      background: rgba(139,92,246,.08); }
+
+  .pagination { display: flex; gap: .5rem; justify-content: center; padding: 1rem; }
+  .page-btn {
+    width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text); cursor: pointer; font-size: .75rem;
+    display: flex; align-items: center; justify-content: center; transition: all .2s;
+  }
+  .page-btn:hover, .page-btn.active { background: var(--accent); border-color: var(--accent); }
+
+  /* ── Predictor ── */
+  .predictor {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1.5rem; margin-bottom: 2rem;
+  }
+  .predictor h3 { font-size: .85rem; font-weight: 600; margin-bottom: 1.25rem; }
+  .pred-grid { display: grid; grid-template-columns: repeat(5, 1fr) auto; gap: 1rem; align-items: end; }
+  .field label { display: block; font-size: .65rem; color: var(--text-muted); margin-bottom: .4rem; letter-spacing: .06em; text-transform: uppercase; }
+  .field input {
+    width: 100%; padding: .6rem .75rem; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 8px; color: var(--text);
+    font-family: 'JetBrains Mono', monospace; font-size: .8rem;
+    transition: border-color .2s;
+  }
+  .field input:focus { outline: none; border-color: var(--accent); }
+  .pred-btn {
+    padding: .6rem 1.5rem; background: var(--accent); border: none;
+    border-radius: 8px; color: white; font-weight: 600; font-size: .8rem;
+    cursor: pointer; white-space: nowrap; transition: opacity .2s;
+  }
+  .pred-btn:hover { opacity: .85; }
+  .pred-result {
+    margin-top: 1rem; padding: 1rem; border-radius: 10px;
+    border: 1px solid var(--border); display: none;
+  }
+  .pred-result.show { display: block; animation: fadeIn .3s; }
+  .pred-segment { font-size: 1.4rem; font-weight: 700; }
+  .pred-advice  { font-size: .8rem; color: var(--text-muted); margin-top: .35rem; }
+
+  /* ── Plots Grid ── */
+  .plots-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 2rem; }
+  .plot-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; cursor: pointer; transition: transform .2s, box-shadow .2s;
+  }
+  .plot-card.wide { grid-column: span 2; }
+  .plot-card:hover { transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+  .plot-card img { width: 100%; display: block; }
+  .plot-label { padding: .6rem 1rem; font-size: .72rem; color: var(--text-muted); text-align: center; }
+
+  /* ── Modal ── */
+  .modal {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,.8); align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal.open { display: flex; }
+  .modal-inner { max-width: 90vw; max-height: 90vh; position: relative; }
+  .modal-inner img { max-width: 100%; max-height: 85vh; border-radius: 12px; display: block; }
+  .modal-close {
+    position: absolute; top: -12px; right: -12px; width: 32px; height: 32px;
+    border-radius: 50%; background: var(--accent); border: none; color: white;
+    font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+
+  @keyframes fadeIn { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
+
+  .loading { opacity: .5; pointer-events: none; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  @media (max-width: 1024px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-grid { grid-template-columns: 1fr; }
+    .pred-grid { grid-template-columns: 1fr 1fr; }
+    .plots-grid { grid-template-columns: 1fr; }
+    .plot-card.wide { grid-column: span 1; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-icon">🛍️</span>
+    <span class="logo-text">Customer <span>Segmentation</span></span>
+  </div>
+  <span class="header-badge">K-MEANS · RFM · PCA</span>
+</header>
+
+<main>
+
+  <!-- KPIs -->
+  <div class="section-title">Key Metrics</div>
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi"><div class="kpi-label">Total Customers</div><div class="kpi-value" id="kpiCust">—</div><div class="kpi-sub">Across 5 segments</div><div class="kpi-icon">👥</div></div>
+    <div class="kpi"><div class="kpi-label">Total Revenue</div><div class="kpi-value" id="kpiRev">—</div><div class="kpi-sub">Lifetime monetary value</div><div class="kpi-icon">💰</div></div>
+    <div class="kpi"><div class="kpi-label">Silhouette Score</div><div class="kpi-value" id="kpiSil">—</div><div class="kpi-sub">Clustering quality (0–1)</div><div class="kpi-icon">🎯</div></div>
+    <div class="kpi"><div class="kpi-label">Clusters (K)</div><div class="kpi-value">5</div><div class="kpi-sub">Optimal via Elbow method</div><div class="kpi-icon">📊</div></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="section-title">Analytics</div>
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">📊 Customer Count by Segment</div>
+      <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">💰 Revenue Share by Segment</div>
+      <div class="chart-wrap"><canvas id="pieChart"></canvas></div>
+    </div>
+    <div class="chart-card full">
+      <div class="chart-title">🗺️ PCA Cluster Scatter (2D Projection)</div>
+      <div class="chart-wrap" style="height:340px"><canvas id="scatterChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Customer Predictor -->
+  <div class="section-title">Predict Segment</div>
+  <div class="predictor">
+    <h3>🔮 Enter customer data to predict their segment</h3>
+    <div class="pred-grid">
+      <div class="field"><label>Age</label><input type="number" id="pAge" value="35" min="18" max="80"></div>
+      <div class="field"><label>Annual Income ($)</label><input type="number" id="pIncome" value="60000"></div>
+      <div class="field"><label>Recency (days)</label><input type="number" id="pRecency" value="20"></div>
+      <div class="field"><label>Frequency (orders)</label><input type="number" id="pFreq" value="12"></div>
+      <div class="field"><label>Monetary ($)</label><input type="number" id="pMoney" value="800"></div>
+      <button class="pred-btn" onclick="predict()">Predict →</button>
+    </div>
+    <div class="pred-result" id="predResult">
+      <div class="pred-segment" id="predSeg">—</div>
+      <div class="pred-advice" id="predAdvice">—</div>
+    </div>
+  </div>
+
+  <!-- Data Table -->
+  <div class="section-title">Customer Data</div>
+  <div class="table-card">
+    <div class="table-header">
+      <h3>📋 Segmented Customer Records</h3>
+      <div class="seg-pills" id="segPills"></div>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Age</th><th>Income ($)</th>
+            <th>Recency</th><th>Frequency</th><th>Monetary ($)</th><th>Segment</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+
+  <!-- ML Plots -->
+  <div class="section-title">ML Visualizations</div>
+  <div class="plots-grid">
+    <div class="plot-card wide" onclick="openModal('cluster_plot.png')">
+      <img src="/static/cluster_plot.png" alt="Cluster Plot" loading="lazy">
+      <div class="plot-label">PCA Cluster Scatter + Segment Counts</div>
+    </div>
+    <div class="plot-card" onclick="openModal('revenue_pie.png')">
+      <img src="/static/revenue_pie.png" alt="Revenue Pie" loading="lazy">
+      <div class="plot-label">Revenue by Segment</div>
+    </div>
+    <div class="plot-card wide" onclick="openModal('rfm_boxplot.png')">
+      <img src="/static/rfm_boxplot.png" alt="RFM Boxplot" loading="lazy">
+      <div class="plot-label">RFM Metrics Distribution</div>
+    </div>
+    <div class="plot-card" onclick="openModal('elbow_silhouette.png')">
+      <img src="/static/elbow_silhouette.png" alt="Elbow" loading="lazy">
+      <div class="plot-label">Elbow + Silhouette (Optimal K)</div>
+    </div>
+    <div class="plot-card wide" onclick="openModal('dist_plot.png')">
+      <img src="/static/dist_plot.png" alt="Distributions" loading="lazy">
+      <div class="plot-label">Feature Distributions</div>
+    </div>
+    <div class="plot-card" onclick="openModal('corr_heatmap.png')">
+      <img src="/static/corr_heatmap.png" alt="Correlation" loading="lazy">
+      <div class="plot-label">Feature Correlation Heatmap</div>
+    </div>
+  </div>
+
+</main>
+
+<!-- Modal -->
+<div class="modal" id="modal" onclick="closeModal()">
+  <div class="modal-inner" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <img id="modalImg" src="" alt="">
+  </div>
+</div>
+
+<script>
+const COLORS = {
+  'Champions':      '#ef4444',
+  'Loyal Customers':'#3b82f6',
+  'At Risk':        '#f59e0b',
+  'New Customers':  '#10b981',
+  'Lost Customers': '#8b5cf6',
+};
+const EMOJIS = {
+  'Champions':'💎','Loyal Customers':'🥇','At Risk':'⚠️','New Customers':'🆕','Lost Customers':'😴'
+};
+
+let currentPage = 1;
+let currentSeg  = '';
+let barChart, pieChart, scatterChart;
+
+// ── Fetch & render KPIs + charts ──────────────────────────────────────────────
+async function loadStats() {
+  const d = await fetch('/api/stats').then(r => r.json());
+
+  document.getElementById('kpiCust').textContent = d.n_customers.toLocaleString();
+  document.getElementById('kpiRev').textContent  = '$' + Math.round(d.total_revenue).toLocaleString();
+  document.getElementById('kpiSil').textContent  = d.silhouette;
+
+  const segs  = Object.keys(d.segment_counts);
+  const counts = segs.map(s => d.segment_counts[s]);
+  const revs   = segs.map(s => d.segment_revenue[s] || 0);
+  const colors = segs.map(s => COLORS[s] || '#888');
+
+  // Bar
+  const bCtx = document.getElementById('barChart').getContext('2d');
+  barChart = new Chart(bCtx, {
+    type: 'bar',
+    data: {
+      labels: segs.map(s => (EMOJIS[s]||'') + ' ' + s),
+      datasets: [{ data: counts, backgroundColor: colors.map(c => c+'cc'), borderColor: colors, borderWidth: 1.5, borderRadius: 6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' Customers: ' + ctx.raw } } },
+      scales: {
+        x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1e2d47' } },
+        y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1e2d47' } }
+      }
+    }
+  });
+
+  // Pie
+  const pCtx = document.getElementById('pieChart').getContext('2d');
+  pieChart = new Chart(pCtx, {
+    type: 'doughnut',
+    data: { labels: segs, datasets: [{ data: revs, backgroundColor: colors.map(c => c+'cc'), borderColor: colors, borderWidth: 2, hoverOffset: 8 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '62%',
+      plugins: {
+        legend: { position: 'right', labels: { color: '#e2e8f0', font: { size: 10 }, boxWidth: 14 } },
+        tooltip: { callbacks: { label: ctx => ' $' + Math.round(ctx.raw).toLocaleString() } }
+      }
+    }
+  });
+}
+
+// ── Scatter chart ─────────────────────────────────────────────────────────────
+async function loadScatter() {
+  const d = await fetch('/api/scatter').then(r => r.json());
+  const bySegment = {};
+  d.points.forEach(p => {
+    if (!bySegment[p.segment]) bySegment[p.segment] = [];
+    bySegment[p.segment].push(p);
+  });
+  const datasets = Object.entries(bySegment).map(([seg, pts]) => ({
+    label: (EMOJIS[seg]||'') + ' ' + seg,
+    data: pts.map(p => ({ x: p.x, y: p.y, monetary: p.monetary, recency: p.recency, freq: p.frequency })),
+    backgroundColor: (COLORS[seg]||'#888') + 'bb',
+    borderColor: COLORS[seg]||'#888',
+    borderWidth: 0.5, pointRadius: 5, pointHoverRadius: 8,
+  }));
+  const ctx = document.getElementById('scatterChart').getContext('2d');
+  scatterChart = new Chart(ctx, {
+    type: 'scatter',
+    data: { datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#e2e8f0', font: { size: 10 }, boxWidth: 12 } },
+        tooltip: { callbacks: {
+          label: ctx => {
+            const d = ctx.raw;
+            return [`${ctx.dataset.label}`, `Monetary: $${d.monetary}`, `Recency: ${d.recency}d`, `Freq: ${d.freq}`];
+          }
+        }}
+      },
+      scales: {
+        x: { title: { display: true, text: 'PC1', color: '#64748b' }, ticks: { color: '#64748b' }, grid: { color: '#1e2d47' } },
+        y: { title: { display: true, text: 'PC2', color: '#64748b' }, ticks: { color: '#64748b' }, grid: { color: '#1e2d47' } }
+      }
+    }
+  });
+}
+
+// ── Table ──────────────────────────────────────────────────────────────────────
+async function loadTable() {
+  const url = `/api/table?page=${currentPage}&size=15&segment=${encodeURIComponent(currentSeg)}`;
+  const d = await fetch(url).then(r => r.json());
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = d.records.map(r => {
+    const seg = r.Segment;
+    const cls = seg === 'At Risk' ? 'At-Risk' : seg === 'Loyal Customers' ? 'Loyal' :
+                seg === 'New Customers' ? 'New' : seg === 'Lost Customers' ? 'Lost' : seg;
+    return `<tr>
+      <td class="mono">${r.CustomerID}</td>
+      <td>${r.Age}</td>
+      <td class="mono">$${r.Annual_Income.toLocaleString()}</td>
+      <td>${r.Recency_Days}d</td>
+      <td>${r.Frequency}</td>
+      <td class="mono">$${r.Monetary_Value.toLocaleString()}</td>
+      <td><span class="badge badge-${cls}">${EMOJIS[seg]||''} ${seg}</span></td>
+    </tr>`;
+  }).join('');
+
+  // Pagination
+  const pages = Math.ceil(d.total / 15);
+  const pag   = document.getElementById('pagination');
+  pag.innerHTML = '';
+  const maxShow = 7;
+  let start = Math.max(1, currentPage - 3);
+  let end   = Math.min(pages, start + maxShow - 1);
+  if (end - start < maxShow - 1) start = Math.max(1, end - maxShow + 1);
+  for (let p = start; p <= end; p++) {
+    pag.innerHTML += `<button class="page-btn${p===currentPage?' active':''}" onclick="goPage(${p})">${p}</button>`;
+  }
+}
+
+function goPage(p) { currentPage = p; loadTable(); }
+
+// ── Segment pills ──────────────────────────────────────────────────────────────
+function buildPills() {
+  const segs = ['', 'Champions', 'Loyal Customers', 'At Risk', 'New Customers', 'Lost Customers'];
+  const labels = ['All', '💎 Champions', '🥇 Loyal', '⚠️ At Risk', '🆕 New', '😴 Lost'];
+  const pills = document.getElementById('segPills');
+  pills.innerHTML = segs.map((s,i) => {
+    const c = s ? COLORS[s] : '#6366f1';
+    return `<button class="seg-pill${s===currentSeg?' active':''}"
+      style="border-color:${c};color:${c}"
+      onclick="filterSeg('${s}')">${labels[i]}</button>`;
+  }).join('');
+}
+
+function filterSeg(s) { currentSeg = s; currentPage = 1; buildPills(); loadTable(); }
+
+// ── Predict ────────────────────────────────────────────────────────────────────
+async function predict() {
+  const payload = {
+    age:       document.getElementById('pAge').value,
+    income:    document.getElementById('pIncome').value,
+    recency:   document.getElementById('pRecency').value,
+    frequency: document.getElementById('pFreq').value,
+    monetary:  document.getElementById('pMoney').value,
+  };
+  const r = await fetch('/api/predict', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)
+  }).then(r => r.json());
+
+  const res = document.getElementById('predResult');
+  const color = COLORS[r.segment] || '#6366f1';
+  res.style.borderColor = color;
+  res.style.background  = color + '11';
+  document.getElementById('predSeg').textContent    = (r.emoji||'') + ' ' + r.segment;
+  document.getElementById('predSeg').style.color    = color;
+  document.getElementById('predAdvice').textContent = r.advice;
+  res.classList.add('show');
+}
+
+// ── Modal ──────────────────────────────────────────────────────────────────────
+function openModal(img)  { document.getElementById('modalImg').src = '/static/' + img; document.getElementById('modal').classList.add('open'); }
+function closeModal()    { document.getElementById('modal').classList.remove('open'); }
+
+// ── Init ───────────────────────────────────────────────────────────────────────
+(async function() {
+  await loadStats();
+  await loadScatter();
+  buildPills();
+  await loadTable();
+})();
+</script>
+</body>
+</html>
